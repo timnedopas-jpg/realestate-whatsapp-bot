@@ -1,0 +1,12 @@
+{
+  "name": "book_viewing",
+  "description": "Books one property viewing. Call only after the property was found with search_listings and after the client confirmed the property and the time.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "listing_id": {"type": "integer", "description": "Property id from search_listings"},
+      "slot": {"type": "string", "description": "Date and time of the viewing, e.g. 2027-01-08T17:00"}
+    },
+    "required": ["listing_id", "slot"]
+  }
+}

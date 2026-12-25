@@ -27,6 +27,32 @@ flowchart LR
 - **Money and history are protected.** `price_eur > 0` is enforced by the database; `ON DELETE RESTRICT` keeps booking history from disappearing with a lead.
 - **Container.** Dependencies are installed in their own layer (fast rebuilds), the app runs as a non-root user, and Docker checks `/health`. On the server the port is published only on `127.0.0.1`.
 
+## Tools for the LLM
+
+The model does not touch the database or WhatsApp. It asks for a tool, and the code decides whether to run it. The cards are in `tools/`; they are designed, but not connected to a model yet.
+
+| Tool | Type | API call | Card |
+|---|---|---|---|
+| `search_listings` | read, safe to repeat | `GET /listings?city=` | `tools/search_listings.json` |
+| `book_viewing` | write, never repeated blindly | `POST /viewings` | `tools/book_viewing.json` |
+
+Rules the code will keep, not the prompt:
+
+- **No phone in the card.** The code takes it from the WhatsApp sender. Otherwise a message like "book it for +34..." could put a viewing on somebody else's number.
+- **The property must come from a search.** The schema only checks that `listing_id` is a number, and the database accepts any property that exists. Only code can see that the client was never shown it.
+- **A timeout means "unknown", not "failed".** A search is repeated at once. After a booking timeout the code first checks whether this client already has the slot.
+- **Errors go back to the model.** 404 and 409 are returned with `is_error: true`, so the bot offers another time instead of saying "booked".
+
+What the API answers:
+
+| Request to `POST /viewings` | Status |
+|---|---|
+| free slot | 201 |
+| same property, same slot | 409 |
+| same property, same slot, another phone | 409 |
+| same property and phone, another slot | 201 |
+| property that does not exist | 404 |
+
 ## Tests and CI/CD
 
 ```mermaid
@@ -68,5 +94,6 @@ Built with Claude Code as the coding agent. I wrote the specification and accept
 ## Roadmap
 
 - [ ] Turn on the deploy job: Hetzner VPS (ufw, SSH keys only, fail2ban), then test rollback with a deliberately broken release
+- [ ] Connect the two tool cards to a model, with the checks above in code
 - [ ] Answers about listings with retrieval over the agency's own catalogue (RAG)
 - [ ] Load test with k6: throughput and p95 before/after caching

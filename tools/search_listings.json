@@ -1,0 +1,11 @@
+{
+  "name": "search_listings",
+  "description": "Finds the agency's properties in one city. Call when the client says where they want to live. Do not call if the city is unknown: ask first.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "city": {"type": "string", "description": "City name, e.g. Castro-Urdiales"}
+    },
+    "required": ["city"]
+  }
+}
