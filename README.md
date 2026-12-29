@@ -29,17 +29,19 @@ flowchart LR
 
 ## Tools for the LLM
 
-The model does not touch the database or WhatsApp. It asks for a tool, and the code decides whether to run it. The cards are in `tools/`; they are designed, but not connected to a model yet.
+The model does not touch the database or WhatsApp. It asks for a tool, and the code decides whether to run it. The cards are in `tools/`, the loop is `run_turn` in `app/agent.py`. It is tested with a scripted fake model; it is not connected to the webhook or to a real model yet.
 
 | Tool | Type | API call | Card |
 |---|---|---|---|
 | `search_listings` | read, safe to repeat | `GET /listings?city=` | `tools/search_listings.json` |
 | `book_viewing` | write, never repeated blindly | `POST /viewings` | `tools/book_viewing.json` |
 
-Rules the code will keep, not the prompt:
+Rules for the code, not the prompt (the timeout rule is not built yet: the loop calls the API functions in the same process):
 
 - **No phone in the card.** The code takes it from the WhatsApp sender. Otherwise a message like "book it for +34..." could put a viewing on somebody else's number.
 - **The property must come from a search.** The schema only checks that `listing_id` is a number, and the database accepts any property that exists. Only code can see that the client was never shown it.
+- **No booking without a yes.** The bot's last message must name the exact property, date and time, and the client's answer must be a plain yes ("sí", "vale, gracias"). Otherwise the code refuses and the model has to ask.
+- **The loop is bounded.** After 5 model calls it stops and asks the client to write again. A tool requested in the last round is not run.
 - **A timeout means "unknown", not "failed".** A search is repeated at once. After a booking timeout the code first checks whether this client already has the slot.
 - **Errors go back to the model.** 404 and 409 are returned with `is_error: true`, so the bot offers another time instead of saying "booked".
 
@@ -76,7 +78,9 @@ ruff check .
 pytest -v
 ```
 
-Covered: health check, signature rejection, duplicate webhook, status events ignored, booking 201/404/409, 20-request race for one slot.
+Covered: health check, signature rejection, duplicate webhook, status events ignored, booking 201/404/409, 20-request race for one slot, and the agent loop: search then answer, unknown city, booking only after a yes, 409 back to the model, round limit.
+
+Mutation check of the agent loop (no round limit, no "came from search" check, no `is_error` on 409, no client confirmation): the tests caught 3 of 4 before, and 4 of 4 after adding `test_property_not_from_a_search_is_not_booked`.
 
 ## Run locally
 
@@ -94,6 +98,7 @@ Built with Claude Code as the coding agent. I wrote the specification and accept
 ## Roadmap
 
 - [ ] Turn on the deploy job: Hetzner VPS (ufw, SSH keys only, fail2ban), then test rollback with a deliberately broken release
-- [ ] Connect the two tool cards to a model, with the checks above in code
+- [x] Agent loop with the checks in code, tested with a fake model
+- [ ] Connect the loop to the webhook and a real model: store conversations, send replies, handle timeouts
 - [ ] Answers about listings with retrieval over the agency's own catalogue (RAG)
 - [ ] Load test with k6: throughput and p95 before/after caching

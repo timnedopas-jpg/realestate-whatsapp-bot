@@ -6,6 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY tools ./tools
 
 # Do not run as root inside the container.
 RUN useradd --create-home appuser && mkdir -p /data && chown appuser /data
