@@ -80,6 +80,8 @@ pytest -v
 
 Covered: health check, signature rejection, duplicate webhook, status events ignored, booking 201/404/409, 20-request race for one slot, and the agent loop: search then answer, unknown city, booking only after a yes, 409 back to the model, round limit.
 
+Mutation check of the agent loop (no round limit, no "came from search" check, no `is_error` on 409, no client confirmation): the tests caught 3 of 4 before, and 4 of 4 after adding `test_property_not_from_a_search_is_not_booked`.
+
 ## Run locally
 
 ```bash

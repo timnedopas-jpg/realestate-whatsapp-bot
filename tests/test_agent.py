@@ -112,6 +112,23 @@ def test_books_only_after_the_client_confirmed():
     assert viewings() == [(3, PHONE, slot)]
 
 
+def test_property_not_from_a_search_is_not_booked():
+    # The property exists and the client says yes, so only the "came from search" rule can stop it.
+    question = f"¿Confirmas {ATICO}, 08/01/2027 17:00?"
+    model = FakeModel(
+        say(question),
+        use("t1", "book_viewing", listing_id=3, slot="2027-01-08T17:00"),
+        say("¿En qué ciudad buscas?"),
+    )
+    conv = Conversation(PHONE)
+    run_turn(model, "fake", conv, "Quiero ver un ático el 8 a las 17:00")
+
+    run_turn(model, "fake", conv, "Sí")
+
+    assert model.last_result()["is_error"] is True
+    assert viewings() == []
+
+
 def test_taken_slot_goes_back_as_error_and_another_time_is_offered():
     slot = "2027-01-08T17:00"
     book_viewing(ViewingIn(listing_id=3, phone=OTHER_PHONE, slot=slot))
